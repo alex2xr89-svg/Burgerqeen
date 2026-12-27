@@ -3,6 +3,8 @@ package com.example.auth
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
@@ -23,6 +25,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import java.security.MessageDigest
 
 private const val AUTH_TAG = "QueenKioskoAuth"
 
@@ -30,6 +33,23 @@ tailrec fun Context?.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+@Suppress("DEPRECATION")
+fun getSigningSha1(context: Context): String? = try {
+    val pm = context.packageManager
+    val pkg = context.packageName
+    val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val info = pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES)
+        info.signingInfo?.apkContentsSigners
+    } else {
+        pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES).signatures
+    }
+    val certBytes = signatures?.firstOrNull()?.toByteArray() ?: return null
+    val digest = MessageDigest.getInstance("SHA-1").digest(certBytes)
+    digest.joinToString(":") { "%02X".format(it) }
+} catch (_: Exception) {
+    null
 }
 
 fun attemptAutoSignIn(
@@ -86,7 +106,7 @@ fun onGoogleSignInClicked(
     scope: CoroutineScope,
     onAuthSuccess: () -> Unit,
     onAuthError: (String) -> Unit,
-    onAuthCancelled: () -> Unit = {},
+    onAuthCancelled: (String?) -> Unit = {},
 ) {
     val activity = context.findActivity() ?: run {
         onAuthError("No se encontró un contexto de Activity para abrir Google Sign-In.")
@@ -111,11 +131,21 @@ fun onGoogleSignInClicked(
                 Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await()
                 onAuthSuccess()
             } else {
-                onAuthError("Tipo de credencial inesperado.")
+                onAuthError("Tipo de credencial inesperado: ${credential.type}")
             }
         } catch (e: GetCredentialCancellationException) {
-            Log.w(AUTH_TAG, "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
-            onAuthCancelled()
+            val sha1 = getSigningSha1(context)
+            Log.w(
+                AUTH_TAG,
+                "Google Sign-In flow cancelled or dismissed: ${e.message}. Installed APK SHA-1: $sha1",
+                e,
+            )
+            val detail = if (!sha1.isNullOrBlank()) {
+                "Inicio de sesión cancelado o firma SHA-1 no registrada en Firebase.\nSHA-1 de esta app: $sha1"
+            } else {
+                "Inicio de sesión cancelado. Verifica que el certificado SHA-1 de esta APK esté registrado en Firebase."
+            }
+            onAuthCancelled(detail)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
