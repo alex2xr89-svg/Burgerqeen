@@ -1,0 +1,6 @@
+{
+  "name": "Queen Kiosko",
+  "description": "App de autoservicio para tablet horizontal conectada en tiempo real a Queen POS mediante Firebase Auth y Firestore.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

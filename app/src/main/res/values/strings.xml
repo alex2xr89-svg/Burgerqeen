@@ -1,0 +1,112 @@
+<resources>
+    <string name="app_name">Queen Kiosko</string>
+    <string name="queenpos_firestore_database_id" translatable="false">ai-studio-android-queenpos-38e09f67-d8e9-44f4-9126-542291c35b3d</string>
+
+    <!-- Auth / Welcome -->
+    <string name="auth_title">Queen Kiosko</string>
+    <string name="auth_subtitle">Autoservicio conectado en tiempo real con Queen POS</string>
+    <string name="auth_hint">Inicia sesión con la misma cuenta de Google de Queen POS para sincronizar menú, precios, tipo de cambio y pedidos.</string>
+    <string name="auth_google_button">Iniciar sesión con Google</string>
+    <string name="auth_loading">Conectando con Google…</string>
+    <string name="auth_hero_description">Ilustración de hamburguesa, papas fritas, hotdog y nachos de Queen Kiosko</string>
+    <string name="auth_badge_live">Sincronización en vivo</string>
+
+    <!-- Header & Status -->
+    <string name="kiosk_tagline">¡Ordena aquí rápido y fácil!</string>
+    <string name="header_exchange_rate">1 USD = $%1$.2f MXN</string>
+    <string name="header_tables_count">%1$d mesas</string>
+    <string name="header_sign_out">Cerrar sesión</string>
+    <string name="header_refresh">Sincronizar</string>
+    <string name="sign_out_dialog_title">¿Cerrar sesión del kiosko?</string>
+    <string name="sign_out_dialog_message">Se desconectará la cuenta %1$s de Queen POS. Tendrás que volver a iniciar sesión para recibir pedidos.</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_confirm_sign_out">Cerrar sesión</string>
+    <string name="action_retry">Reintentar</string>
+
+    <!-- Categories -->
+    <string name="category_all">Todo</string>
+    <string name="category_burgers">Hamburguesas</string>
+    <string name="category_hotdogs_costco">Hotdogs Costco</string>
+    <string name="category_hotdogs">Hotdogs</string>
+    <string name="category_fries">Papas</string>
+    <string name="category_nachos">Nachos</string>
+    <string name="category_extras">Extras</string>
+    <string name="category_mega_combos">Mega combos</string>
+    <string name="category_promotions">Promociones</string>
+
+    <!-- Menu Grid -->
+    <string name="menu_loading">Cargando el menú en vivo…</string>
+    <string name="menu_empty_title">Sin productos en esta categoría</string>
+    <string name="menu_empty_subtitle">Elige otra categoría o agrega productos desde Queen POS.</string>
+    <string name="menu_error_title">No se pudo conectar al menú</string>
+    <string name="product_sold_out">Agotado</string>
+    <string name="product_low_stock">¡Quedan %1$d!</string>
+    <string name="product_available_count">%1$d disp.</string>
+    <string name="product_combo_badge">COMBO</string>
+    <string name="product_add_button">Agregar</string>
+    <string name="product_max_stock_reached">Stock máx.</string>
+    <string name="price_mxn_format">$%1$.2f MXN</string>
+    <string name="price_usd_format">≈ $%1$.2f USD</string>
+    <string name="price_mxn_short">$%1$.2f</string>
+    <string name="price_usd_short">$%1$.2f USD</string>
+
+    <!-- Cart -->
+    <string name="cart_title">Tu pedido</string>
+    <string name="cart_items_count">%1$d artículo(s)</string>
+    <string name="cart_clear">Vaciar</string>
+    <string name="cart_empty_title">Tu carrito está vacío</string>
+    <string name="cart_empty_subtitle">Toca cualquier platillo del menú para comenzar tu orden.</string>
+    <string name="cart_subtotal">Subtotal</string>
+    <string name="cart_total">Total</string>
+    <string name="cart_send_order">Enviar pedido</string>
+    <string name="cart_decrease_cd">Quitar uno de %1$s</string>
+    <string name="cart_increase_cd">Agregar uno de %1$s</string>
+    <string name="cart_remove_cd">Eliminar %1$s</string>
+
+    <!-- Checkout Summary Dialog -->
+    <string name="checkout_title">Confirmar tu pedido</string>
+    <string name="checkout_subtitle">Completa los datos para enviar tu orden a cocina</string>
+    <string name="checkout_name_label">Tu nombre (opcional)</string>
+    <string name="checkout_name_placeholder">Ej. Sofía (si lo dejas vacío: Cliente)</string>
+    <string name="checkout_name_helper">%1$d / 60 caracteres</string>
+    <string name="checkout_service_label">¿Dónde vas a disfrutar tu orden?</string>
+    <string name="checkout_service_dine_in">Comer aquí</string>
+    <string name="checkout_service_takeout">Para llevar</string>
+    <string name="checkout_table_label">Elige tu mesa</string>
+    <string name="checkout_table_item">Mesa %1$d</string>
+    <string name="checkout_notes_label">Notas de preparación (opcional)</string>
+    <string name="checkout_notes_placeholder">Ej. Sin cebolla, extra queso, salsa aparte…</string>
+    <string name="checkout_notes_helper">%1$d / 240 caracteres</string>
+    <string name="checkout_summary_title">Resumen</string>
+    <string name="checkout_confirm_button">Confirmar y enviar pedido</string>
+    <string name="checkout_sending">Enviando a cocina…</string>
+    <string name="checkout_error_generic">No pudimos enviar tu pedido. Intenta de nuevo.</string>
+    <string name="checkout_no_tables">Solo disponible para llevar (sin mesas configuradas)</string>
+    <string name="default_customer_name">Cliente</string>
+    <string name="takeout_table_name">Para llevar</string>
+
+    <!-- Confirmation & Live Tracking -->
+    <string name="tracking_header">¡Pedido recibido!</string>
+    <string name="tracking_subtitle">Sigue el avance de tu orden aquí mismo</string>
+    <string name="tracking_order_badge">TU NÚMERO DE PEDIDO</string>
+    <string name="tracking_order_number">#K%1$d</string>
+    <string name="tracking_service_summary">%1$s • %2$s</string>
+    <string name="tracking_total_label">Total del pedido</string>
+    <string name="tracking_notes_prefix">Notas:</string>
+    <string name="tracking_items_title">Productos incluidos</string>
+    <string name="tracking_new_order">Nuevo pedido</string>
+    <string name="tracking_auto_reset">Volviendo al menú en %1$d s…</string>
+    <string name="tracking_keep_watching">Seguir viendo estado</string>
+    <string name="tracking_status_title">Estado en tiempo real</string>
+
+    <string name="status_pending">Pendiente</string>
+    <string name="status_pending_desc">Recibimos tu orden. En un momento entra a cocina.</string>
+    <string name="status_preparing">En cocina</string>
+    <string name="status_preparing_desc">¡Nuestro equipo está preparando tu pedido!</string>
+    <string name="status_ready">Listo</string>
+    <string name="status_ready_desc">¡Tu orden está lista! Puedes recogerla o esperar en tu mesa.</string>
+    <string name="status_completed">Completado</string>
+    <string name="status_completed_desc">¡Gracias por tu compra! Disfruta tu comida.</string>
+    <string name="status_cancelled">Cancelado</string>
+    <string name="status_cancelled_desc">Este pedido fue cancelado. Acércate al mostrador si necesitas ayuda.</string>
+</resources>
