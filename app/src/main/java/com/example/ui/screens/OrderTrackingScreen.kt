@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,11 +19,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddShoppingCart
 import androidx.compose.material.icons.rounded.Cancel
@@ -65,7 +65,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.data.KioskOrder
 import com.example.data.OrderStatus
 import com.example.data.convertMxnToUsd
 import com.example.ui.TrackingScreenState
@@ -118,7 +117,7 @@ fun OrderTrackingScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(
-                Brush.linearGradient(
+                Brush.verticalGradient(
                     colors = listOf(
                         CreamBackground,
                         FreshGreenContainer.copy(alpha = 0.35f),
@@ -126,91 +125,94 @@ fun OrderTrackingScreen(
                     )
                 )
             )
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(22.dp),
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+        contentAlignment = Alignment.TopCenter,
     ) {
         Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 600.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Top bar with countdown
+            // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(CrimsonPrimary)
+                        .border(2.5.dp, MustardSecondary, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Restaurant,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                Column {
+                    Text(
+                        text = stringResource(R.string.tracking_header),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = CrimsonPrimary,
+                    )
+                    Text(
+                        text = stringResource(R.string.tracking_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            // Full-width auto-reset timer chip
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = CreamSurface,
+                border = BorderStroke(1.dp, WarmOutline),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Box(
+                    Text(
+                        text = if (trackingState.autoResetPaused) {
+                            "Temporizador pausado"
+                        } else {
+                            stringResource(R.string.tracking_auto_reset, secondsLeft)
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = onTogglePauseAutoReset,
                         modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(CrimsonPrimary)
-                            .border(2.5.dp, MustardSecondary, CircleShape),
-                        contentAlignment = Alignment.Center,
+                            .heightIn(min = 48.dp)
+                            .testTag("toggle_timer_button"),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Restaurant,
+                            imageVector = if (trackingState.autoResetPaused) Icons.Rounded.PlayCircle else Icons.Rounded.PauseCircle,
                             contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(24.dp),
+                            tint = CrimsonPrimary,
+                            modifier = Modifier.size(18.dp),
                         )
-                    }
-                    Column {
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = stringResource(R.string.tracking_header),
-                            style = MaterialTheme.typography.headlineMedium,
+                            text = if (trackingState.autoResetPaused) "Reanudar" else stringResource(R.string.tracking_keep_watching),
                             color = CrimsonPrimary,
-                        )
-                        Text(
-                            text = stringResource(R.string.tracking_subtitle),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                // Auto-reset timer chip + pause toggle
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = CreamSurface,
-                    border = BorderStroke(1.dp, WarmOutline),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = if (trackingState.autoResetPaused) {
-                                "Temporizador pausado"
-                            } else {
-                                stringResource(R.string.tracking_auto_reset, secondsLeft)
-                            },
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
                         )
-                        TextButton(
-                            onClick = onTogglePauseAutoReset,
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("toggle_timer_button"),
-                        ) {
-                            Icon(
-                                imageVector = if (trackingState.autoResetPaused) Icons.Rounded.PlayCircle else Icons.Rounded.PauseCircle,
-                                contentDescription = null,
-                                tint = CrimsonPrimary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (trackingState.autoResetPaused) "Reanudar" else stringResource(R.string.tracking_keep_watching),
-                                color = CrimsonPrimary,
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        }
                     }
                 }
             }
@@ -227,39 +229,38 @@ fun OrderTrackingScreen(
                 )
             }
 
-            // Main Split Content
-            Row(
+            // Scrollable vertical body
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                // LEFT: Giant Order Number + Live Status Stepper
+                // Hero Order Number + Live Status Stepper Card
                 Surface(
-                    modifier = Modifier
-                        .weight(1.18f)
-                        .fillMaxHeight(),
-                    shape = RoundedCornerShape(30.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(26.dp),
                     color = CreamSurface,
                     border = BorderStroke(1.5.dp, WarmOutline),
-                    shadowElevation = 5.dp,
+                    shadowElevation = 4.dp,
                 ) {
                     Column(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(28.dp),
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 22.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         val (heroBg, heroFg, heroIcon) = statusVisuals(status)
 
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(72.dp)
+                                    .size(64.dp)
                                     .clip(CircleShape)
                                     .background(heroBg),
                                 contentAlignment = Alignment.Center,
@@ -268,20 +269,20 @@ fun OrderTrackingScreen(
                                     imageVector = heroIcon,
                                     contentDescription = null,
                                     tint = heroFg,
-                                    modifier = Modifier.size(40.dp),
+                                    modifier = Modifier.size(34.dp),
                                 )
                             }
 
                             Text(
                                 text = stringResource(R.string.tracking_order_badge),
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 letterSpacing = 1.sp,
                             )
 
                             Text(
                                 text = stringResource(R.string.tracking_order_number, order?.orderNumber ?: 0),
-                                style = MaterialTheme.typography.displayLarge,
+                                style = MaterialTheme.typography.displayMedium,
                                 color = CrimsonPrimary,
                                 modifier = Modifier.testTag("order_number_text"),
                             )
@@ -296,91 +297,87 @@ fun OrderTrackingScreen(
                                         order?.customerName ?: stringResource(R.string.default_customer_name),
                                         order?.tableName ?: stringResource(R.string.takeout_table_name),
                                     ),
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleSmall,
                                     color = OnMustardContainer,
-                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
                                 )
                             }
                         }
 
                         // Current live status callout
                         Surface(
-                            shape = RoundedCornerShape(22.dp),
+                            shape = RoundedCornerShape(20.dp),
                             color = heroBg,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(
-                                modifier = Modifier.padding(horizontal = 22.dp, vertical = 16.dp),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Text(
                                     text = stringResource(statusLabelRes(status)),
-                                    style = MaterialTheme.typography.headlineMedium,
+                                    style = MaterialTheme.typography.titleLarge,
                                     color = heroFg,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.testTag("order_status_text"),
                                 )
                                 Text(
                                     text = stringResource(statusDescriptionRes(status)),
-                                    style = MaterialTheme.typography.bodyLarge,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     color = heroFg.copy(alpha = 0.9f),
                                     textAlign = TextAlign.Center,
                                 )
                             }
                         }
 
-                        // Live 4-step progress tracker (hidden when CANCELLED)
                         if (status != OrderStatus.CANCELLED) {
                             OrderStatusStepper(currentStatus = status)
                         }
                     }
                 }
 
-                // RIGHT: Order Details + Big "Nuevo pedido" Button
+                // Order Details Card
                 Surface(
-                    modifier = Modifier
-                        .weight(0.82f)
-                        .fillMaxHeight(),
-                    shape = RoundedCornerShape(30.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(26.dp),
                     color = CreamSurface,
                     border = BorderStroke(1.5.dp, WarmOutline),
-                    shadowElevation = 5.dp,
+                    shadowElevation = 4.dp,
                 ) {
                     Column(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(24.dp),
+                            .fillMaxWidth()
+                            .padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        // Totals banner
                         Surface(
-                            shape = RoundedCornerShape(20.dp),
+                            shape = RoundedCornerShape(18.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(16.dp),
+                                    .padding(14.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
                                     text = stringResource(R.string.tracking_total_label),
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
                                         text = formatMxn(order?.total ?: 0.0),
-                                        style = MaterialTheme.typography.headlineMedium,
+                                        style = MaterialTheme.typography.headlineSmall,
                                         color = CrimsonPrimary,
                                         fontWeight = FontWeight.Bold,
                                     )
                                     Text(
                                         text = stringResource(R.string.price_usd_format, totalUsd),
-                                        style = MaterialTheme.typography.labelMedium,
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
@@ -408,46 +405,39 @@ fun OrderTrackingScreen(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
 
-                        LazyColumn(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            items(order?.items.orEmpty()) { item ->
+                        order?.items.orEmpty().forEachIndexed { index, item ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f),
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        Text(
-                                            text = "${item.quantity}×",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = CrimsonPrimary,
-                                        )
-                                        Text(text = item.emoji, fontSize = 20.sp)
-                                        Text(
-                                            text = item.productName,
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
                                     Text(
-                                        text = formatMxnShort(item.unitPrice * item.quantity),
+                                        text = "${item.quantity}×",
                                         style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        color = CrimsonPrimary,
+                                    )
+                                    Text(text = item.emoji, fontSize = 20.sp)
+                                    Text(
+                                        text = item.productName,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
-                                HorizontalDivider(
-                                    color = WarmOutlineSubtle,
-                                    modifier = Modifier.padding(top = 8.dp),
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = formatMxnShort(item.unitPrice * item.quantity),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
+                            }
+                            if (index < order?.items.orEmpty().lastIndex) {
+                                HorizontalDivider(color = WarmOutlineSubtle)
                             }
                         }
 
@@ -458,34 +448,35 @@ fun OrderTrackingScreen(
                                 color = CrimsonPrimary,
                             )
                         }
-
-                        Button(
-                            onClick = onNewOrder,
-                            shape = RoundedCornerShape(20.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = CrimsonPrimary,
-                                contentColor = Color.White,
-                            ),
-                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(60.dp)
-                                .testTag("new_order_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AddShoppingCart,
-                                contentDescription = null,
-                                modifier = Modifier.size(24.dp),
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = stringResource(R.string.tracking_new_order),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
                     }
                 }
+            }
+
+            // Pinned bottom primary action
+            Button(
+                onClick = onNewOrder,
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CrimsonPrimary,
+                    contentColor = Color.White,
+                ),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .testTag("new_order_button"),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AddShoppingCart,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = stringResource(R.string.tracking_new_order),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
     }
@@ -503,7 +494,7 @@ private fun OrderStatusStepper(currentStatus: OrderStatus) {
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         steps.forEachIndexed { index, (stepStatus, icon) ->
@@ -521,16 +512,16 @@ private fun OrderStatusStepper(currentStatus: OrderStatus) {
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
                 modifier = Modifier.weight(1f),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(if (isCurrent) 52.dp else 44.dp)
+                        .size(if (isCurrent) 46.dp else 38.dp)
                         .clip(CircleShape)
                         .background(circleColor)
                         .then(
-                            if (isCurrent) Modifier.border(3.dp, MustardSecondary, CircleShape) else Modifier
+                            if (isCurrent) Modifier.border(2.5.dp, MustardSecondary, CircleShape) else Modifier
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -538,23 +529,25 @@ private fun OrderStatusStepper(currentStatus: OrderStatus) {
                         imageVector = icon,
                         contentDescription = null,
                         tint = iconTint,
-                        modifier = Modifier.size(if (isCurrent) 26.dp else 22.dp),
+                        modifier = Modifier.size(if (isCurrent) 22.dp else 18.dp),
                     )
                 }
                 Text(
                     text = stringResource(statusLabelRes(stepStatus)),
-                    style = if (isCurrent) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall,
                     color = if (reached) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                     textAlign = TextAlign.Center,
-                    maxLines = 1,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
             if (index < steps.lastIndex) {
                 Box(
                     modifier = Modifier
-                        .weight(0.45f)
+                        .padding(top = 18.dp)
+                        .weight(0.28f)
                         .height(4.dp)
                         .clip(RoundedCornerShape(50))
                         .background(if (index < activeIndex) FreshGreen else WarmOutlineSubtle),

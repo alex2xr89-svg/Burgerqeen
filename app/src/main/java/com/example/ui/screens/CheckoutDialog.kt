@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -17,8 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -92,16 +89,16 @@ fun CheckoutDialog(
     ) {
         Surface(
             modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .widthIn(max = 960.dp)
-                .heightIn(max = 640.dp),
-            shape = RoundedCornerShape(28.dp),
+                .fillMaxWidth(0.94f)
+                .widthIn(max = 560.dp)
+                .heightIn(max = 820.dp),
+            shape = RoundedCornerShape(26.dp),
             color = MaterialTheme.colorScheme.surface,
             shadowElevation = 12.dp,
             border = BorderStroke(1.dp, WarmOutline),
         ) {
             Column(
-                modifier = Modifier.padding(24.dp),
+                modifier = Modifier.padding(20.dp),
             ) {
                 // Header
                 Row(
@@ -109,15 +106,15 @@ fun CheckoutDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = stringResource(R.string.checkout_title),
-                            style = MaterialTheme.typography.headlineMedium,
+                            style = MaterialTheme.typography.headlineSmall,
                             color = CrimsonPrimary,
                         )
                         Text(
                             text = stringResource(R.string.checkout_subtitle),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -135,241 +132,224 @@ fun CheckoutDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 HorizontalDivider(color = WarmOutlineSubtle)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-                // Split Body
-                Row(
+                // Scrollable single-column vertical body
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f, fill = false),
-                    horizontalArrangement = Arrangement.spacedBy(22.dp),
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    // LEFT: Form Fields
-                    Column(
+                    // Customer Name
+                    OutlinedTextField(
+                        value = formState.customerName,
+                        onValueChange = onCustomerNameChange,
+                        enabled = !formState.isSubmitting,
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.checkout_name_label)) },
+                        placeholder = { Text(stringResource(R.string.checkout_name_placeholder)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Person,
+                                contentDescription = null,
+                                tint = CrimsonPrimary,
+                            )
+                        },
+                        supportingText = {
+                            Text(
+                                stringResource(
+                                    R.string.checkout_name_helper,
+                                    formState.customerName.length,
+                                )
+                            )
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = CrimsonPrimary,
+                            unfocusedBorderColor = WarmOutline,
+                            focusedLabelColor = CrimsonPrimary,
+                        ),
                         modifier = Modifier
-                            .weight(1.25f)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        // Customer Name
-                        OutlinedTextField(
-                            value = formState.customerName,
-                            onValueChange = onCustomerNameChange,
-                            enabled = !formState.isSubmitting,
-                            singleLine = true,
-                            label = { Text(stringResource(R.string.checkout_name_label)) },
-                            placeholder = { Text(stringResource(R.string.checkout_name_placeholder)) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Rounded.Person,
-                                    contentDescription = null,
-                                    tint = CrimsonPrimary,
-                                )
-                            },
-                            supportingText = {
-                                Text(
-                                    stringResource(
-                                        R.string.checkout_name_helper,
-                                        formState.customerName.length,
-                                    )
-                                )
-                            },
-                            shape = RoundedCornerShape(16.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = CrimsonPrimary,
-                                unfocusedBorderColor = WarmOutline,
-                                focusedLabelColor = CrimsonPrimary,
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("checkout_name_input"),
+                            .fillMaxWidth()
+                            .testTag("checkout_name_input"),
+                    )
+
+                    // Service Type
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = stringResource(R.string.checkout_service_label),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
 
-                        // Service Type
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            ServiceOptionCard(
+                                title = stringResource(R.string.checkout_service_dine_in),
+                                icon = Icons.Rounded.Restaurant,
+                                selected = formState.serviceType == ServiceType.DINE_IN,
+                                enabled = !formState.isSubmitting && tableCount > 0,
+                                onClick = { onServiceTypeChange(ServiceType.DINE_IN) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("service_dine_in_button"),
+                            )
+
+                            ServiceOptionCard(
+                                title = stringResource(R.string.checkout_service_takeout),
+                                icon = Icons.Rounded.TakeoutDining,
+                                selected = formState.serviceType == ServiceType.TAKEOUT,
+                                enabled = !formState.isSubmitting,
+                                onClick = { onServiceTypeChange(ServiceType.TAKEOUT) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("service_takeout_button"),
+                            )
+                        }
+
+                        if (tableCount <= 0) {
+                            Text(
+                                text = stringResource(R.string.checkout_no_tables),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    // Table Selector Grid when Dine-In
+                    if (formState.serviceType == ServiceType.DINE_IN && tableCount > 0) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = stringResource(R.string.checkout_service_label),
+                                text = stringResource(R.string.checkout_table_label),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
 
-                            Row(
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                ServiceOptionCard(
-                                    title = stringResource(R.string.checkout_service_dine_in),
-                                    icon = Icons.Rounded.Restaurant,
-                                    selected = formState.serviceType == ServiceType.DINE_IN,
-                                    enabled = !formState.isSubmitting && tableCount > 0,
-                                    onClick = { onServiceTypeChange(ServiceType.DINE_IN) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("service_dine_in_button"),
-                                )
-
-                                ServiceOptionCard(
-                                    title = stringResource(R.string.checkout_service_takeout),
-                                    icon = Icons.Rounded.TakeoutDining,
-                                    selected = formState.serviceType == ServiceType.TAKEOUT,
-                                    enabled = !formState.isSubmitting,
-                                    onClick = { onServiceTypeChange(ServiceType.TAKEOUT) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("service_takeout_button"),
-                                )
-                            }
-
-                            if (tableCount <= 0) {
-                                Text(
-                                    text = stringResource(R.string.checkout_no_tables),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-
-                        // Table Selector Grid when Dine-In
-                        if (formState.serviceType == ServiceType.DINE_IN && tableCount > 0) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    text = stringResource(R.string.checkout_table_label),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    (1..tableCount).forEach { tableNum ->
-                                        val isSelected = formState.selectedTable == tableNum
-                                        Surface(
-                                            onClick = { onTableSelect(tableNum) },
-                                            enabled = !formState.isSubmitting,
-                                            shape = RoundedCornerShape(14.dp),
-                                            color = if (isSelected) MustardSecondary else MaterialTheme.colorScheme.surfaceVariant,
-                                            border = BorderStroke(
-                                                width = if (isSelected) 2.dp else 1.dp,
-                                                color = if (isSelected) OnMustardContainer else WarmOutline,
-                                            ),
-                                            modifier = Modifier
-                                                .heightIn(min = 48.dp)
-                                                .widthIn(min = 96.dp)
-                                                .testTag("table_chip_$tableNum"),
+                                (1..tableCount).forEach { tableNum ->
+                                    val isSelected = formState.selectedTable == tableNum
+                                    Surface(
+                                        onClick = { onTableSelect(tableNum) },
+                                        enabled = !formState.isSubmitting,
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = if (isSelected) MustardSecondary else MaterialTheme.colorScheme.surfaceVariant,
+                                        border = BorderStroke(
+                                            width = if (isSelected) 2.dp else 1.dp,
+                                            color = if (isSelected) OnMustardContainer else WarmOutline,
+                                        ),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .widthIn(min = 84.dp)
+                                            .testTag("table_chip_$tableNum"),
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                         ) {
-                                            Box(
-                                                contentAlignment = Alignment.Center,
-                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                            ) {
-                                                Text(
-                                                    text = stringResource(R.string.checkout_table_item, tableNum),
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                    color = if (isSelected) OnMustardContainer else MaterialTheme.colorScheme.onSurface,
-                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                                )
-                                            }
+                                            Text(
+                                                text = stringResource(R.string.checkout_table_item, tableNum),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = if (isSelected) OnMustardContainer else MaterialTheme.colorScheme.onSurface,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                            )
                                         }
                                     }
                                 }
                             }
                         }
-
-                        // Preparation Notes
-                        OutlinedTextField(
-                            value = formState.notes,
-                            onValueChange = onNotesChange,
-                            enabled = !formState.isSubmitting,
-                            minLines = 2,
-                            maxLines = 3,
-                            label = { Text(stringResource(R.string.checkout_notes_label)) },
-                            placeholder = { Text(stringResource(R.string.checkout_notes_placeholder)) },
-                            supportingText = {
-                                Text(
-                                    stringResource(
-                                        R.string.checkout_notes_helper,
-                                        formState.notes.length,
-                                    )
-                                )
-                            },
-                            shape = RoundedCornerShape(16.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = CrimsonPrimary,
-                                unfocusedBorderColor = WarmOutline,
-                                focusedLabelColor = CrimsonPrimary,
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("checkout_notes_input"),
-                        )
                     }
 
-                    // RIGHT: Summary & Actions
-                    Surface(
+                    // Preparation Notes
+                    OutlinedTextField(
+                        value = formState.notes,
+                        onValueChange = onNotesChange,
+                        enabled = !formState.isSubmitting,
+                        minLines = 2,
+                        maxLines = 3,
+                        label = { Text(stringResource(R.string.checkout_notes_label)) },
+                        placeholder = { Text(stringResource(R.string.checkout_notes_placeholder)) },
+                        supportingText = {
+                            Text(
+                                stringResource(
+                                    R.string.checkout_notes_helper,
+                                    formState.notes.length,
+                                )
+                            )
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = CrimsonPrimary,
+                            unfocusedBorderColor = WarmOutline,
+                            focusedLabelColor = CrimsonPrimary,
+                        ),
                         modifier = Modifier
-                            .weight(0.95f)
-                            .fillMaxHeight(0.95f),
-                        shape = RoundedCornerShape(22.dp),
+                            .fillMaxWidth()
+                            .testTag("checkout_notes_input"),
+                    )
+
+                    // Compact Summary Card
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         border = BorderStroke(1.dp, WarmOutline),
                     ) {
                         Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
                                 text = stringResource(R.string.checkout_summary_title),
-                                style = MaterialTheme.typography.titleLarge,
+                                style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
 
-                            LazyColumn(
-                                modifier = Modifier
-                                    .weight(1f, fill = true)
-                                    .fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                items(cartSnapshot.items, key = { it.product.id }) { item ->
+                            cartSnapshot.items.forEach { item ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.weight(1f),
                                     ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            modifier = Modifier.weight(1f),
-                                        ) {
-                                            Text(
-                                                text = "${item.quantity}×",
-                                                style = MaterialTheme.typography.labelLarge,
-                                                color = CrimsonPrimary,
-                                            )
-                                            Text(text = item.product.emoji, fontSize = 18.sp)
-                                            Text(
-                                                text = item.product.name,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                        Spacer(modifier = Modifier.width(8.dp))
                                         Text(
-                                            text = formatMxnShort(item.subtotalMxn),
+                                            text = "${item.quantity}×",
                                             style = MaterialTheme.typography.labelLarge,
+                                            color = CrimsonPrimary,
+                                        )
+                                        Text(text = item.product.emoji, fontSize = 18.sp)
+                                        Text(
+                                            text = item.product.name,
+                                            style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                     }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = formatMxnShort(item.subtotalMxn),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
                                 }
                             }
 
                             HorizontalDivider(color = WarmOutline)
 
-                            // Selected service & customer preview pill
                             val previewName = formState.customerName.trim()
                                 .take(KioskRepository.MAX_CUSTOMER_NAME_LENGTH)
                                 .ifBlank { stringResource(R.string.default_customer_name) }
@@ -389,7 +369,7 @@ fun CheckoutDialog(
                                     color = OnMustardContainer,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                                 )
                             }
 
@@ -400,7 +380,7 @@ fun CheckoutDialog(
                             ) {
                                 Text(
                                     text = stringResource(R.string.cart_total),
-                                    style = MaterialTheme.typography.titleLarge,
+                                    style = MaterialTheme.typography.titleMedium,
                                 )
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
@@ -411,94 +391,99 @@ fun CheckoutDialog(
                                     )
                                     Text(
                                         text = stringResource(R.string.price_usd_format, cartSnapshot.totalUsd),
-                                        style = MaterialTheme.typography.labelMedium,
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                             }
+                        }
+                    }
 
-                            if (formState.errorMessage != null) {
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = CrimsonPrimaryContainer,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.ErrorOutline,
-                                            contentDescription = null,
-                                            tint = CrimsonPrimary,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                        Text(
-                                            text = formState.errorMessage,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = OnCrimsonPrimaryContainer,
-                                        )
-                                    }
-                                }
-                            }
-
-                            Button(
-                                onClick = onConfirmOrder,
-                                enabled = !formState.isSubmitting && cartSnapshot.items.isNotEmpty(),
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = FreshGreen,
-                                    contentColor = Color.White,
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(56.dp)
-                                    .testTag("confirm_order_button"),
+                    if (formState.errorMessage != null) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = CrimsonPrimaryContainer,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                if (formState.isSubmitting) {
-                                    CircularProgressIndicator(
-                                        color = Color.White,
-                                        strokeWidth = 2.5.dp,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Text(
-                                        text = stringResource(R.string.checkout_sending),
-                                        style = MaterialTheme.typography.titleSmall,
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Rounded.CheckCircle,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = stringResource(R.string.checkout_confirm_button),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                }
-                            }
-
-                            OutlinedButton(
-                                onClick = onDismiss,
-                                enabled = !formState.isSubmitting,
-                                shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(1.dp, WarmOutline),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .testTag("checkout_cancel_button"),
-                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ErrorOutline,
+                                    contentDescription = null,
+                                    tint = CrimsonPrimary,
+                                    modifier = Modifier.size(20.dp),
+                                )
                                 Text(
-                                    text = stringResource(R.string.action_cancel),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    text = formState.errorMessage,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = OnCrimsonPrimaryContainer,
                                 )
                             }
                         }
                     }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Pinned bottom confirm / cancel actions
+                Button(
+                    onClick = onConfirmOrder,
+                    enabled = !formState.isSubmitting && cartSnapshot.items.isNotEmpty(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = FreshGreen,
+                        contentColor = Color.White,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 54.dp)
+                        .testTag("confirm_order_button"),
+                ) {
+                    if (formState.isSubmitting) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            strokeWidth = 2.5.dp,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = stringResource(R.string.checkout_sending),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.checkout_confirm_button),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                OutlinedButton(
+                    onClick = onDismiss,
+                    enabled = !formState.isSubmitting,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, WarmOutline),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("checkout_cancel_button"),
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_cancel),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
@@ -517,7 +502,7 @@ private fun ServiceOptionCard(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = when {
             !enabled -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
             selected -> CrimsonPrimaryContainer
@@ -527,18 +512,18 @@ private fun ServiceOptionCard(
             width = if (selected) 2.2.dp else 1.2.dp,
             color = if (selected) CrimsonPrimary else WarmOutline,
         ),
-        modifier = modifier.heightIn(min = 64.dp),
+        modifier = modifier.heightIn(min = 60.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(32.dp)
                     .background(
                         color = if (selected) CrimsonPrimary else MaterialTheme.colorScheme.surfaceVariant,
                         shape = RoundedCornerShape(10.dp),
@@ -549,16 +534,17 @@ private fun ServiceOptionCard(
                     imageVector = icon,
                     contentDescription = null,
                     tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.labelLarge,
                 color = if (selected) OnCrimsonPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

@@ -89,9 +89,9 @@ fun UpdateAvailableDialog(
             border = BorderStroke(1.5.dp, WarmOutline),
             shadowElevation = 8.dp,
             modifier = Modifier
-                .fillMaxWidth(0.72f)
-                .widthIn(min = 340.dp, max = 540.dp)
-                .padding(16.dp),
+                .fillMaxWidth(0.93f)
+                .widthIn(max = 520.dp)
+                .padding(vertical = 12.dp),
         ) {
             Column(
                 modifier = Modifier
@@ -304,9 +304,9 @@ fun UpdateSettingsDialog(
             border = BorderStroke(1.5.dp, WarmOutline),
             shadowElevation = 8.dp,
             modifier = Modifier
-                .fillMaxWidth(0.76f)
-                .widthIn(min = 360.dp, max = 560.dp)
-                .padding(16.dp),
+                .fillMaxWidth(0.93f)
+                .widthIn(max = 520.dp)
+                .padding(vertical = 12.dp),
         ) {
             Column(
                 modifier = Modifier

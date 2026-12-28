@@ -18,15 +18,16 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -41,12 +42,13 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Fastfood
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -54,10 +56,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -101,6 +105,7 @@ import com.example.ui.theme.StatusBlueContainer
 import com.example.ui.theme.WarmOutline
 import com.example.ui.theme.WarmOutlineSubtle
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KioskMainScreen(
     config: KioskConfig,
@@ -124,8 +129,9 @@ fun KioskMainScreen(
     onSignOutConfirmed: () -> Unit,
 ) {
     var showSignOutDialog by remember { mutableStateOf(false) }
+    var showCartSheet by remember { mutableStateOf(false) }
 
-    if (selectedCategoryId != null) {
+    if (selectedCategoryId != null && !showCartSheet) {
         BackHandler(onBack = onBackToSections)
     }
 
@@ -140,9 +146,32 @@ fun KioskMainScreen(
         )
     }
 
+    if (showCartSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showCartSheet = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            CartSheetContent(
+                cartSnapshot = cartSnapshot,
+                dollarRate = config.dollarRate,
+                onAddProduct = onAddProduct,
+                onDecrementProduct = onDecrementProduct,
+                onRemoveProduct = onRemoveProduct,
+                onClearCart = onClearCart,
+                onSendOrderClick = {
+                    showCartSheet = false
+                    onSendOrderClick()
+                },
+            )
+        }
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets.safeDrawing,
+        contentWindowInsets = WindowInsets.statusBars,
         topBar = {
             KioskTopBar(
                 config = config,
@@ -150,72 +179,52 @@ fun KioskMainScreen(
                 hasUpdateAvailable = hasUpdateAvailable,
                 onCheckUpdateClick = onCheckUpdateClick,
                 onSignOutClick = { showSignOutDialog = true },
+                modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars),
+            )
+        },
+        bottomBar = {
+            BottomCartBar(
+                cartSnapshot = cartSnapshot,
+                onOpenCart = { showCartSheet = true },
+                onSendOrderClick = onSendOrderClick,
             )
         },
     ) { innerPadding ->
-        BoxWithConstraints(
+        AnimatedContent(
+            targetState = selectedCategoryId,
+            transitionSpec = {
+                if (targetState != null) {
+                    (slideInHorizontally { it / 4 } + fadeIn()) togetherWith
+                        (slideOutHorizontally { -it / 4 } + fadeOut())
+                } else {
+                    (slideInHorizontally { -it / 4 } + fadeIn()) togetherWith
+                        (slideOutHorizontally { it / 4 } + fadeOut())
+                }
+            },
+            label = "kiosk_section_navigation",
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-        ) {
-            val cartWidth = (maxWidth * 0.31f).coerceIn(310.dp, 390.dp)
-
-            Row(
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                // LEFT PANE: Switches cleanly between Sections Home Screen and Category Products Screen
-                AnimatedContent(
-                    targetState = selectedCategoryId,
-                    transitionSpec = {
-                        if (targetState != null) {
-                            (slideInHorizontally { it / 5 } + fadeIn()) togetherWith
-                                (slideOutHorizontally { -it / 5 } + fadeOut())
-                        } else {
-                            (slideInHorizontally { -it / 5 } + fadeIn()) togetherWith
-                                (slideOutHorizontally { it / 5 } + fadeOut())
-                        }
-                    },
-                    label = "kiosk_section_navigation",
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                ) { activeSectionId ->
-                    if (activeSectionId == null) {
-                        SectionsHomePane(
-                            productsState = productsState,
-                            categoryCounts = categoryCounts,
-                            onSelectCategory = onSelectCategory,
-                        )
-                    } else {
-                        val activeCategory = KioskCategories.findById(activeSectionId)
-                        CategoryProductsPane(
-                            category = activeCategory,
-                            fallbackTitle = activeSectionId,
-                            productsState = productsState,
-                            products = filteredProducts,
-                            dollarRate = config.dollarRate,
-                            availableStockById = availableStockById,
-                            cartQuantities = cartQuantities,
-                            onBackToSections = onBackToSections,
-                            onAddProduct = onAddProduct,
-                            onDecrementProduct = onDecrementProduct,
-                        )
-                    }
-                }
-
-                // RIGHT PANE: Always-visible live Cart Panel
-                CartPanel(
-                    cartSnapshot = cartSnapshot,
+        ) { activeSectionId ->
+            if (activeSectionId == null) {
+                SectionsHomePane(
+                    productsState = productsState,
+                    categoryCounts = categoryCounts,
+                    onSelectCategory = onSelectCategory,
+                )
+            } else {
+                val activeCategory = KioskCategories.findById(activeSectionId)
+                CategoryProductsPane(
+                    category = activeCategory,
+                    fallbackTitle = activeSectionId,
+                    productsState = productsState,
+                    products = filteredProducts,
                     dollarRate = config.dollarRate,
+                    availableStockById = availableStockById,
+                    cartQuantities = cartQuantities,
+                    onBackToSections = onBackToSections,
                     onAddProduct = onAddProduct,
                     onDecrementProduct = onDecrementProduct,
-                    onRemoveProduct = onRemoveProduct,
-                    onClearCart = onClearCart,
-                    onSendOrderClick = onSendOrderClick,
-                    modifier = Modifier
-                        .width(cartWidth)
-                        .fillMaxHeight()
-                        .padding(top = 10.dp, end = 14.dp, bottom = 14.dp),
                 )
             }
         }
@@ -231,27 +240,20 @@ private fun SectionsHomePane(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Section Welcome Header
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = stringResource(R.string.sections_title),
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Text(
-                    text = stringResource(R.string.sections_subtitle),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = stringResource(R.string.sections_title),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Text(
+                text = stringResource(R.string.sections_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
         when (productsState) {
@@ -263,12 +265,13 @@ private fun SectionsHomePane(
                         .fillMaxWidth()
                         .weight(1f),
                 ) {
-                    val columns = if (maxWidth >= 600.dp) 4 else 2
+                    val columns = if (maxWidth >= 680.dp) 4 else 2
+                    val cardMinHeight = if (maxWidth >= 600.dp) 172.dp else 148.dp
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(columns),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                        contentPadding = PaddingValues(bottom = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(bottom = 18.dp),
                         modifier = Modifier
                             .fillMaxSize()
                             .testTag("sections_grid"),
@@ -283,6 +286,7 @@ private fun SectionsHomePane(
                             SectionBigCard(
                                 category = category,
                                 count = count,
+                                minHeight = cardMinHeight,
                                 onClick = { onSelectCategory(category.id) },
                             )
                         }
@@ -297,6 +301,7 @@ private fun SectionsHomePane(
 private fun SectionBigCard(
     category: KioskCategory,
     count: Int,
+    minHeight: androidx.compose.ui.unit.Dp,
     onClick: () -> Unit,
 ) {
     val (accentBg, accentInk, borderTint) = sectionColors(category.id)
@@ -308,60 +313,60 @@ private fun SectionBigCard(
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(1.5.dp, borderTint),
         shadowElevation = 3.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 186.dp)
+            .heightIn(min = minHeight)
             .testTag("section_card_${category.id.lowercase().replace(" ", "_")}"),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 18.dp),
+                .padding(horizontal = 12.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Box(
                 modifier = Modifier
-                    .size(72.dp)
-                    .clip(RoundedCornerShape(22.dp))
+                    .size(58.dp)
+                    .clip(RoundedCornerShape(18.dp))
                     .background(accentBg),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = category.emoji,
-                    fontSize = 38.sp,
+                    fontSize = 32.sp,
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             Text(
                 text = category.label,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             Surface(
                 shape = RoundedCornerShape(50),
                 color = accentBg,
             ) {
                 Row(
-                    modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+                    modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
                         text = countText,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelSmall,
                         color = accentInk,
                         fontWeight = FontWeight.Bold,
                     )
@@ -369,7 +374,7 @@ private fun SectionBigCard(
                         imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = null,
                         tint = accentInk,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(16.dp),
                     )
                 }
             }
@@ -401,53 +406,54 @@ private fun CategoryProductsPane(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             FilledTonalButton(
                 onClick = onBackToSections,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = CrimsonPrimaryContainer,
                     contentColor = OnCrimsonPrimaryContainer,
                 ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 modifier = Modifier
-                    .heightIn(min = 52.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("back_to_sections_button"),
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = null,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(20.dp),
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = stringResource(R.string.sections_back_button),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                 )
             }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.weight(1f),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(46.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(accentBg),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(text = emoji, fontSize = 26.sp)
+                    Text(text = emoji, fontSize = 22.sp)
                 }
 
                 Column {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -458,7 +464,7 @@ private fun CategoryProductsPane(
                             1 -> stringResource(R.string.sections_item_count_one)
                             else -> stringResource(R.string.sections_item_count_many, products.size)
                         },
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelSmall,
                         color = accentInk,
                     )
                 }
@@ -467,7 +473,7 @@ private fun CategoryProductsPane(
 
         HorizontalDivider(
             color = WarmOutlineSubtle,
-            modifier = Modifier.padding(horizontal = 18.dp),
+            modifier = Modifier.padding(horizontal = 16.dp),
         )
 
         Spacer(modifier = Modifier.height(6.dp))
@@ -480,15 +486,15 @@ private fun CategoryProductsPane(
                     MenuEmptyState()
                 } else {
                     LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 192.dp),
+                        columns = GridCells.Adaptive(minSize = 158.dp),
                         contentPadding = PaddingValues(
-                            start = 18.dp,
-                            end = 18.dp,
-                            top = 8.dp,
-                            bottom = 22.dp,
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 6.dp,
+                            bottom = 20.dp,
                         ),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier
                             .fillMaxSize()
                             .testTag("products_grid"),
@@ -543,7 +549,7 @@ private fun ProductCard(
     val inCart = quantityInCart > 0
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(20.dp),
         color = if (isSoldOut) SoldOutSurface else MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(
             width = if (inCart) 2.2.dp else 1.dp,
@@ -553,7 +559,7 @@ private fun ProductCard(
                 else -> WarmOutline
             },
         ),
-        shadowElevation = if (inCart) 5.dp else if (isSoldOut) 0.dp else 2.dp,
+        shadowElevation = if (inCart) 4.dp else if (isSoldOut) 0.dp else 2.dp,
         modifier = Modifier
             .fillMaxWidth()
             .clickable(enabled = !isSoldOut && canAddMore, onClick = onAdd)
@@ -563,8 +569,8 @@ private fun ProductCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -573,8 +579,8 @@ private fun ProductCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(14.dp))
                         .background(
                             if (isSoldOut) WarmOutlineSubtle else MustardContainer.copy(alpha = 0.75f)
                         ),
@@ -582,13 +588,13 @@ private fun ProductCard(
                 ) {
                     Text(
                         text = product.emoji,
-                        fontSize = 30.sp,
+                        fontSize = 26.sp,
                     )
                 }
 
                 Column(
                     horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     if (product.isCombo) {
                         Surface(
@@ -599,7 +605,7 @@ private fun ProductCard(
                                 text = stringResource(R.string.product_combo_badge),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = OnMustardContainer,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                             )
                         }
                     }
@@ -630,7 +636,7 @@ private fun ProductCard(
                             text = badgeText,
                             style = MaterialTheme.typography.labelSmall,
                             color = badgeFg,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                         )
                     }
                 }
@@ -638,23 +644,24 @@ private fun ProductCard(
 
             Text(
                 text = product.name,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
                 color = if (isSoldOut) SoldOutText else MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 minLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
 
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
                     text = formatMxn(product.price),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     color = if (isSoldOut) SoldOutText else CrimsonPrimary,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                 )
                 Text(
                     text = stringResource(R.string.price_usd_format, priceUsd),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                 )
@@ -664,9 +671,8 @@ private fun ProductCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(CrimsonPrimaryContainer.copy(alpha = 0.55f))
-                        .padding(horizontal = 2.dp, vertical = 2.dp),
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(CrimsonPrimaryContainer.copy(alpha = 0.55f)),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -681,14 +687,15 @@ private fun ProductCard(
                         Icon(
                             imageVector = Icons.Rounded.Remove,
                             contentDescription = stringResource(R.string.cart_decrease_cd, product.name),
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(18.dp),
                         )
                     }
 
                     Text(
                         text = quantityInCart.toString(),
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         color = OnCrimsonPrimaryContainer,
+                        fontWeight = FontWeight.Bold,
                     )
 
                     FilledIconButton(
@@ -705,7 +712,7 @@ private fun ProductCard(
                         Icon(
                             imageVector = Icons.Rounded.Add,
                             contentDescription = stringResource(R.string.cart_increase_cd, product.name),
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
@@ -713,7 +720,8 @@ private fun ProductCard(
                 Button(
                     onClick = onAdd,
                     enabled = !isSoldOut,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = CrimsonPrimary,
                         contentColor = Color.White,
@@ -728,7 +736,7 @@ private fun ProductCard(
                     if (isSoldOut) {
                         Text(
                             text = stringResource(R.string.product_sold_out),
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelMedium,
                         )
                     } else {
                         Icon(
@@ -736,7 +744,7 @@ private fun ProductCard(
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = stringResource(R.string.product_add_button),
                             style = MaterialTheme.typography.labelLarge,
@@ -749,7 +757,141 @@ private fun ProductCard(
 }
 
 @Composable
-private fun CartPanel(
+private fun BottomCartBar(
+    cartSnapshot: KioskCartSnapshot,
+    onOpenCart: () -> Unit,
+    onSendOrderClick: () -> Unit,
+) {
+    val hasItems = cartSnapshot.items.isNotEmpty()
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shadowElevation = 10.dp,
+        tonalElevation = 4.dp,
+        border = BorderStroke(1.dp, WarmOutline),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .clickable(enabled = hasItems, onClick = onOpenCart)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .testTag("bottom_cart_bar"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // Cart icon with badge
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (hasItems) CrimsonPrimaryContainer else MaterialTheme.colorScheme.surfaceVariant
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ShoppingCart,
+                    contentDescription = null,
+                    tint = if (hasItems) CrimsonPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
+                )
+                if (hasItems) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .clip(CircleShape)
+                            .background(CrimsonPrimary)
+                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = cartSnapshot.itemCount.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                if (hasItems) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = formatMxn(cartSnapshot.totalMxn),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = CrimsonPrimary,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowUp,
+                            contentDescription = stringResource(R.string.cart_view_button),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Text(
+                        text = "${stringResource(R.string.cart_items_count, cartSnapshot.itemCount)} · ${formatUsd(cartSnapshot.totalUsd)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.cart_empty_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = stringResource(R.string.cart_empty_subtitle),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            if (hasItems) {
+                Button(
+                    onClick = onSendOrderClick,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = FreshGreen,
+                        contentColor = Color.White,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .heightIn(min = 50.dp)
+                        .testTag("send_order_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.Send,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.cart_send_short),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CartSheetContent(
     cartSnapshot: KioskCartSnapshot,
     dollarRate: Double,
     onAddProduct: (Product) -> Unit,
@@ -757,230 +899,181 @@ private fun CartPanel(
     onRemoveProduct: (String) -> Unit,
     onClearCart: () -> Unit,
     onSendOrderClick: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(26.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.2.dp, WarmOutline),
-        shadowElevation = 4.dp,
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 20.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(CrimsonPrimaryContainer),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ShoppingCart,
-                            contentDescription = null,
-                            tint = CrimsonPrimary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = stringResource(R.string.cart_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = stringResource(R.string.cart_items_count, cartSnapshot.itemCount),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                if (cartSnapshot.items.isNotEmpty()) {
-                    TextButton(
-                        onClick = onClearCart,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("clear_cart_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.DeleteOutline,
-                            contentDescription = null,
-                            tint = CrimsonPrimary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = stringResource(R.string.cart_clear),
-                            color = CrimsonPrimary,
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(color = WarmOutlineSubtle)
-            Spacer(modifier = Modifier.height(10.dp))
-
-            if (cartSnapshot.items.isEmpty()) {
                 Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(CrimsonPrimaryContainer),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.padding(horizontal = 20.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(76.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceVariant),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Fastfood,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                modifier = Modifier.size(38.dp),
-                            )
-                        }
-                        Text(
-                            text = stringResource(R.string.cart_empty_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.Center,
-                        )
-                        Text(
-                            text = stringResource(R.string.cart_empty_subtitle),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ShoppingCart,
+                        contentDescription = null,
+                        tint = CrimsonPrimary,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .testTag("cart_items_list"),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(cartSnapshot.items, key = { it.product.id }) { item ->
-                        CartItemRow(
-                            item = item,
-                            dollarRate = dollarRate,
-                            onIncrement = { onAddProduct(item.product) },
-                            onDecrement = { onDecrementProduct(item.product.id) },
-                            onRemove = { onRemoveProduct(item.product.id) },
-                        )
-                    }
+                Column {
+                    Text(
+                        text = stringResource(R.string.cart_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.cart_items_count, cartSnapshot.itemCount),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+            if (cartSnapshot.items.isNotEmpty()) {
+                TextButton(
+                    onClick = onClearCart,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("clear_cart_button"),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.cart_subtotal),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = null,
+                        tint = CrimsonPrimary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(R.string.cart_clear),
+                        color = CrimsonPrimary,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        HorizontalDivider(color = WarmOutlineSubtle)
+        Spacer(modifier = Modifier.height(10.dp))
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 360.dp)
+                .testTag("cart_items_list"),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            items(cartSnapshot.items, key = { it.product.id }) { item ->
+                CartItemRow(
+                    item = item,
+                    dollarRate = dollarRate,
+                    onIncrement = { onAddProduct(item.product) },
+                    onDecrement = { onDecrementProduct(item.product.id) },
+                    onRemove = { onRemoveProduct(item.product.id) },
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(R.string.cart_subtotal),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = formatMxn(cartSnapshot.totalMxn),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+
+                HorizontalDivider(color = WarmOutline)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Text(
+                        text = stringResource(R.string.cart_total),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Column(horizontalAlignment = Alignment.End) {
                         Text(
                             text = formatMxn(cartSnapshot.totalMxn),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = CrimsonPrimary,
+                            fontWeight = FontWeight.Bold,
                         )
-                    }
-
-                    HorizontalDivider(color = WarmOutline)
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Bottom,
-                    ) {
                         Text(
-                            text = stringResource(R.string.cart_total),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            text = stringResource(R.string.price_usd_format, cartSnapshot.totalUsd),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                text = formatMxn(cartSnapshot.totalMxn),
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = CrimsonPrimary,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                text = stringResource(R.string.price_usd_format, cartSnapshot.totalUsd),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
                     }
                 }
             }
+        }
 
-            Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
-            Button(
-                onClick = onSendOrderClick,
-                enabled = cartSnapshot.items.isNotEmpty(),
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = FreshGreen,
-                    contentColor = Color.White,
-                    disabledContainerColor = WarmOutlineSubtle,
-                    disabledContentColor = SoldOutText,
-                ),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(58.dp)
-                    .testTag("send_order_button"),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.Send,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = stringResource(R.string.cart_send_order),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
+        Button(
+            onClick = onSendOrderClick,
+            enabled = cartSnapshot.items.isNotEmpty(),
+            shape = RoundedCornerShape(18.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = FreshGreen,
+                contentColor = Color.White,
+                disabledContainerColor = WarmOutlineSubtle,
+                disabledContentColor = SoldOutText,
+            ),
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .testTag("sheet_send_order_button"),
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.Send,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = stringResource(R.string.cart_send_order),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
         }
     }
 }
@@ -1002,45 +1095,39 @@ private fun CartItemRow(
         border = BorderStroke(1.dp, WarmOutlineSubtle),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(
+        Row(
             modifier = Modifier.padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth(),
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MustardContainer.copy(alpha = 0.7f)),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MustardContainer.copy(alpha = 0.7f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(text = item.product.emoji, fontSize = 22.sp)
-                }
+                Text(text = item.product.emoji, fontSize = 22.sp)
+            }
 
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = item.product.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "${formatMxnShort(item.subtotalMxn)} · ${formatUsd(subtotalUsd)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = CrimsonPrimary,
-                    )
-                }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.product.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "${formatMxnShort(item.subtotalMxn)} · ${formatUsd(subtotalUsd)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = CrimsonPrimary,
+                )
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 FilledTonalIconButton(
                     onClick = if (item.quantity <= 1) onRemove else onDecrement,
@@ -1053,14 +1140,16 @@ private fun CartItemRow(
                     Icon(
                         imageVector = if (item.quantity <= 1) Icons.Rounded.DeleteOutline else Icons.Rounded.Remove,
                         contentDescription = stringResource(R.string.cart_decrease_cd, item.product.name),
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
 
                 Text(
                     text = item.quantity.toString(),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
 
                 FilledIconButton(
@@ -1077,7 +1166,7 @@ private fun CartItemRow(
                     Icon(
                         imageVector = Icons.Rounded.Add,
                         contentDescription = stringResource(R.string.cart_increase_cd, item.product.name),
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
@@ -1137,18 +1226,18 @@ private fun MenuErrorState(message: String) {
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = CrimsonPrimaryContainer,
-            modifier = Modifier.padding(32.dp),
+            modifier = Modifier.padding(24.dp),
         ) {
             Row(
-                modifier = Modifier.padding(24.dp),
+                modifier = Modifier.padding(20.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.ErrorOutline,
                     contentDescription = null,
                     tint = CrimsonPrimary,
-                    modifier = Modifier.size(36.dp),
+                    modifier = Modifier.size(34.dp),
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(

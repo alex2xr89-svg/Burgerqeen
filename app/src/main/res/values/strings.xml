@@ -65,6 +65,8 @@
     <string name="cart_subtotal">Subtotal</string>
     <string name="cart_total">Total</string>
     <string name="cart_send_order">Enviar pedido</string>
+    <string name="cart_send_short">Enviar</string>
+    <string name="cart_view_button">Ver pedido</string>
     <string name="cart_decrease_cd">Quitar uno de %1$s</string>
     <string name="cart_increase_cd">Agregar uno de %1$s</string>
     <string name="cart_remove_cd">Eliminar %1$s</string>
