@@ -60,8 +60,8 @@ class KioskViewModel(
     private val currentUserId: String,
 ) : ViewModel() {
 
-    private val _selectedCategoryId = MutableStateFlow(KioskCategories.ALL_ID)
-    val selectedCategoryId: StateFlow<String> = _selectedCategoryId.asStateFlow()
+    private val _selectedCategoryId = MutableStateFlow<String?>(null)
+    val selectedCategoryId: StateFlow<String?> = _selectedCategoryId.asStateFlow()
 
     private val _cartQuantities = MutableStateFlow<Map<String, Int>>(emptyMap())
 
@@ -138,7 +138,6 @@ class KioskViewModel(
         .map { state ->
             if (state is UiState.Success) {
                 val counts = mutableMapOf<String, Int>()
-                counts[KioskCategories.ALL_ID] = state.data.size
                 state.data.forEach { product ->
                     counts[product.category] = (counts[product.category] ?: 0) + 1
                 }
@@ -158,8 +157,8 @@ class KioskViewModel(
         _selectedCategoryId,
     ) { state, categoryId ->
         val products = (state as? UiState.Success)?.data ?: return@combine emptyList()
-        if (categoryId == KioskCategories.ALL_ID) {
-            products
+        if (categoryId.isNullOrBlank()) {
+            emptyList()
         } else {
             products.filter { it.category.equals(categoryId, ignoreCase = true) }
         }
@@ -239,6 +238,10 @@ class KioskViewModel(
 
     fun selectCategory(categoryId: String) {
         _selectedCategoryId.value = categoryId
+    }
+
+    fun backToSections() {
+        _selectedCategoryId.value = null
     }
 
     fun addProduct(product: Product) {
@@ -374,7 +377,7 @@ class KioskViewModel(
         _lastCreatedOrder.value = null
         _autoResetPaused.value = false
         _cartQuantities.value = emptyMap()
-        _selectedCategoryId.value = KioskCategories.ALL_ID
+        _selectedCategoryId.value = null
         _checkoutState.value = CheckoutFormState()
     }
 

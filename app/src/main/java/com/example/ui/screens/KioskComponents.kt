@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AttachMoney
 import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.TableRestaurant
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.KioskConfig
 import com.example.ui.theme.CrimsonPrimary
+import com.example.ui.theme.FreshGreen
 import com.example.ui.theme.MustardContainer
 import com.example.ui.theme.MustardSecondary
 import com.example.ui.theme.OnMustardContainer
@@ -54,6 +56,8 @@ fun formatUsd(amount: Double): String = String.format(Locale.US, "$%.2f USD", am
 fun KioskTopBar(
     config: KioskConfig,
     accountLabel: String,
+    hasUpdateAvailable: Boolean,
+    onCheckUpdateClick: () -> Unit,
     onSignOutClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -166,6 +170,31 @@ fun KioskTopBar(
             }
 
             Spacer(modifier = Modifier.width(2.dp))
+
+            // GitHub update check button (48.dp touch target)
+            IconButton(
+                onClick = onCheckUpdateClick,
+                modifier = Modifier.testTag("check_update_button"),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.SystemUpdate,
+                        contentDescription = stringResource(R.string.update_button_cd),
+                        tint = if (hasUpdateAvailable) FreshGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    if (hasUpdateAvailable) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .align(Alignment.TopEnd)
+                                .clip(CircleShape)
+                                .background(FreshGreen)
+                                .border(1.5.dp, MaterialTheme.colorScheme.surface, CircleShape),
+                        )
+                    }
+                }
+            }
 
             // Account & sign-out button (48.dp touch target)
             IconButton(

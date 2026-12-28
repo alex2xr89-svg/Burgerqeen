@@ -33,6 +33,12 @@
     <string name="category_extras">Extras</string>
     <string name="category_mega_combos">Mega combos</string>
     <string name="category_promotions">Promociones</string>
+    <string name="sections_title">¿Qué se te antoja hoy?</string>
+    <string name="sections_subtitle">Toca una sección para ver los productos disponibles</string>
+    <string name="sections_back_button">Secciones</string>
+    <string name="sections_item_count_one">1 producto</string>
+    <string name="sections_item_count_many">%1$d productos</string>
+    <string name="sections_no_items">Sin productos</string>
 
     <!-- Menu Grid -->
     <string name="menu_loading">Cargando el menú en vivo…</string>
@@ -109,4 +115,35 @@
     <string name="status_completed_desc">¡Gracias por tu compra! Disfruta tu comida.</string>
     <string name="status_cancelled">Cancelado</string>
     <string name="status_cancelled_desc">Este pedido fue cancelado. Acércate al mostrador si necesitas ayuda.</string>
+
+    <!-- GitHub Updates -->
+    <string name="github_update_repo" translatable="false"></string>
+    <string name="update_button_cd">Buscar actualizaciones en GitHub</string>
+    <string name="update_available_title">¡Nueva actualización disponible!</string>
+    <string name="update_available_subtitle">Hay una versión más reciente de Queen Kiosko en GitHub.</string>
+    <string name="update_settings_title">Actualizaciones (GitHub)</string>
+    <string name="update_version_current">Versión actual: v%1$s</string>
+    <string name="update_version_new">Nueva: v%1$s</string>
+    <string name="update_notes_title">Novedades</string>
+    <string name="update_notes_empty">Nueva versión lista para descargar desde GitHub.</string>
+    <string name="update_browser_hint">Se abrirá en tu navegador para descargar el archivo de forma segura.</string>
+    <string name="update_download_button">Descargar actualización</string>
+    <string name="update_open_release_button">Ver en GitHub</string>
+    <string name="update_later_button">Más tarde</string>
+    <string name="update_close_button">Cerrar</string>
+    <string name="update_check_button">Buscar actualizaciones</string>
+    <string name="update_checking">Buscando en GitHub…</string>
+    <string name="update_repo_label">Repositorio de GitHub</string>
+    <string name="update_repo_placeholder">tu_usuario/Burgerqeen</string>
+    <string name="update_repo_helper">Ejemplo: usuario/Burgerqeen. El repo debe tener un Release con etiqueta vX.Y.</string>
+    <string name="update_up_to_date">Tienes la última versión instalada (v%1$s).</string>
+    <string name="update_not_configured">Escribe tu repositorio de GitHub (usuario/Burgerqeen) para buscar actualizaciones.</string>
+    <string name="update_error_invalid_repo">Usa el formato correcto: usuario/repositorio.</string>
+    <string name="update_error_not_found">No se encontró un Release publicado en %1$s. Crea un Release con etiqueta (ej. v1.1) en GitHub.</string>
+    <string name="update_error_http">GitHub respondió con código %1$d. Verifica que el repositorio sea público.</string>
+    <string name="update_error_network">No se pudo conectar con GitHub. Revisa tu conexión a internet.</string>
+    <string name="update_error_network_detail">Error de conexión: %1$s</string>
+    <string name="update_error_no_browser">No se encontró un navegador para abrir el enlace de descarga.</string>
+    <string name="update_badge_available">Nueva versión v%1$s</string>
+    <string name="update_auth_check_label">Actualizaciones</string>
 </resources>

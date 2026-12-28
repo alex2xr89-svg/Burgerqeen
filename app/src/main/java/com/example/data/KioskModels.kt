@@ -21,19 +21,19 @@ data class KioskCategory(
 )
 
 object KioskCategories {
-    const val ALL_ID = "ALL"
-
-    val all: List<KioskCategory> = listOf(
-        KioskCategory(ALL_ID, "Todo", "✨"),
+    val sections: List<KioskCategory> = listOf(
         KioskCategory("Hamburguesas", "Hamburguesas", "🍔"),
-        KioskCategory("Hotdogs Costco", "Hotdogs Costco", "🌭"),
         KioskCategory("Hotdogs", "Hotdogs", "🔥"),
+        KioskCategory("Hotdogs Costco", "Hotdogs Costco", "🌭"),
         KioskCategory("Papas", "Papas", "🍟"),
         KioskCategory("Nachos", "Nachos", "🧀"),
         KioskCategory("Extras", "Extras", "➕"),
         KioskCategory("Mega combos", "Mega combos", "👑"),
         KioskCategory("Promociones", "Promociones", "🎉"),
     )
+
+    fun findById(id: String?): KioskCategory? =
+        sections.firstOrNull { it.id.equals(id, ignoreCase = true) }
 }
 
 @Keep

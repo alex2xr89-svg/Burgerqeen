@@ -1,6 +1,12 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.animateColorAsState
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,7 +28,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -30,6 +35,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -41,6 +48,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -88,6 +96,8 @@ import com.example.ui.theme.OnMustardContainer
 import com.example.ui.theme.SoldOutSurface
 import com.example.ui.theme.SoldOutText
 import com.example.ui.theme.StatusAmberContainer
+import com.example.ui.theme.StatusBlue
+import com.example.ui.theme.StatusBlueContainer
 import com.example.ui.theme.WarmOutline
 import com.example.ui.theme.WarmOutlineSubtle
 
@@ -96,21 +106,28 @@ fun KioskMainScreen(
     config: KioskConfig,
     productsState: UiState<List<Product>>,
     filteredProducts: List<Product>,
-    selectedCategoryId: String,
+    selectedCategoryId: String?,
     categoryCounts: Map<String, Int>,
     availableStockById: Map<String, Int>,
     cartQuantities: Map<String, Int>,
     cartSnapshot: KioskCartSnapshot,
     accountEmail: String,
     onSelectCategory: (String) -> Unit,
+    onBackToSections: () -> Unit,
     onAddProduct: (Product) -> Unit,
     onDecrementProduct: (String) -> Unit,
     onRemoveProduct: (String) -> Unit,
     onClearCart: () -> Unit,
     onSendOrderClick: () -> Unit,
+    hasUpdateAvailable: Boolean,
+    onCheckUpdateClick: () -> Unit,
     onSignOutConfirmed: () -> Unit,
 ) {
     var showSignOutDialog by remember { mutableStateOf(false) }
+
+    if (selectedCategoryId != null) {
+        BackHandler(onBack = onBackToSections)
+    }
 
     if (showSignOutDialog) {
         SignOutConfirmDialog(
@@ -130,6 +147,8 @@ fun KioskMainScreen(
             KioskTopBar(
                 config = config,
                 accountLabel = accountEmail,
+                hasUpdateAvailable = hasUpdateAvailable,
+                onCheckUpdateClick = onCheckUpdateClick,
                 onSignOutClick = { showSignOutDialog = true },
             )
         },
@@ -144,61 +163,47 @@ fun KioskMainScreen(
             Row(
                 modifier = Modifier.fillMaxSize(),
             ) {
-                // LEFT PANE: Categories + Product Grid
-                Column(
+                // LEFT PANE: Switches cleanly between Sections Home Screen and Category Products Screen
+                AnimatedContent(
+                    targetState = selectedCategoryId,
+                    transitionSpec = {
+                        if (targetState != null) {
+                            (slideInHorizontally { it / 5 } + fadeIn()) togetherWith
+                                (slideOutHorizontally { -it / 5 } + fadeOut())
+                        } else {
+                            (slideInHorizontally { -it / 5 } + fadeIn()) togetherWith
+                                (slideOutHorizontally { it / 5 } + fadeOut())
+                        }
+                    },
+                    label = "kiosk_section_navigation",
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight(),
-                ) {
-                    CategoryFilterStrip(
-                        selectedCategoryId = selectedCategoryId,
-                        categoryCounts = categoryCounts,
-                        onSelectCategory = onSelectCategory,
-                    )
-
-                    when (productsState) {
-                        is UiState.Loading -> MenuLoadingState()
-                        is UiState.Error -> MenuErrorState(message = productsState.message)
-                        is UiState.Success -> {
-                            if (filteredProducts.isEmpty()) {
-                                MenuEmptyState()
-                            } else {
-                                LazyVerticalGrid(
-                                    columns = GridCells.Adaptive(minSize = 192.dp),
-                                    contentPadding = PaddingValues(
-                                        start = 18.dp,
-                                        end = 18.dp,
-                                        top = 6.dp,
-                                        bottom = 22.dp,
-                                    ),
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .testTag("products_grid"),
-                                ) {
-                                    items(
-                                        items = filteredProducts,
-                                        key = { it.id },
-                                    ) { product ->
-                                        val available = availableStockById[product.id] ?: 0
-                                        val qtyInCart = cartQuantities[product.id] ?: 0
-                                        ProductCard(
-                                            product = product,
-                                            dollarRate = config.dollarRate,
-                                            availableStock = available,
-                                            quantityInCart = qtyInCart,
-                                            onAdd = { onAddProduct(product) },
-                                            onDecrement = { onDecrementProduct(product.id) },
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                ) { activeSectionId ->
+                    if (activeSectionId == null) {
+                        SectionsHomePane(
+                            productsState = productsState,
+                            categoryCounts = categoryCounts,
+                            onSelectCategory = onSelectCategory,
+                        )
+                    } else {
+                        val activeCategory = KioskCategories.findById(activeSectionId)
+                        CategoryProductsPane(
+                            category = activeCategory,
+                            fallbackTitle = activeSectionId,
+                            productsState = productsState,
+                            products = filteredProducts,
+                            dollarRate = config.dollarRate,
+                            availableStockById = availableStockById,
+                            cartQuantities = cartQuantities,
+                            onBackToSections = onBackToSections,
+                            onAddProduct = onAddProduct,
+                            onDecrementProduct = onDecrementProduct,
+                        )
                     }
                 }
 
-                // RIGHT PANE: Cart Panel
+                // RIGHT PANE: Always-visible live Cart Panel
                 CartPanel(
                     cartSnapshot = cartSnapshot,
                     dollarRate = config.dollarRate,
@@ -218,98 +223,310 @@ fun KioskMainScreen(
 }
 
 @Composable
-private fun CategoryFilterStrip(
-    selectedCategoryId: String,
+private fun SectionsHomePane(
+    productsState: UiState<List<Product>>,
     categoryCounts: Map<String, Int>,
     onSelectCategory: (String) -> Unit,
 ) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .testTag("categories_row"),
+            .fillMaxSize()
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        items(KioskCategories.all, key = { it.id }) { category ->
-            val isSelected = selectedCategoryId.equals(category.id, ignoreCase = true)
-            val count = if (category.id == KioskCategories.ALL_ID) {
-                categoryCounts[KioskCategories.ALL_ID] ?: 0
-            } else {
-                categoryCounts.entries
-                    .firstOrNull { it.key.equals(category.id, ignoreCase = true) }
-                    ?.value ?: 0
+        // Section Welcome Header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = stringResource(R.string.sections_title),
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    text = stringResource(R.string.sections_subtitle),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            CategoryPill(
-                category = category,
-                count = count,
-                selected = isSelected,
-                onClick = { onSelectCategory(category.id) },
-            )
+        }
+
+        when (productsState) {
+            is UiState.Loading -> MenuLoadingState()
+            is UiState.Error -> MenuErrorState(message = productsState.message)
+            is UiState.Success -> {
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                ) {
+                    val columns = if (maxWidth >= 600.dp) 4 else 2
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(columns),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        contentPadding = PaddingValues(bottom = 16.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("sections_grid"),
+                    ) {
+                        items(
+                            items = KioskCategories.sections,
+                            key = { it.id },
+                        ) { category ->
+                            val count = categoryCounts.entries
+                                .firstOrNull { it.key.equals(category.id, ignoreCase = true) }
+                                ?.value ?: 0
+                            SectionBigCard(
+                                category = category,
+                                count = count,
+                                onClick = { onSelectCategory(category.id) },
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun CategoryPill(
+private fun SectionBigCard(
     category: KioskCategory,
     count: Int,
-    selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val bgColor by animateColorAsState(
-        targetValue = if (selected) CrimsonPrimary else MaterialTheme.colorScheme.surface,
-        label = "category_bg",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
-        label = "category_fg",
-    )
+    val (accentBg, accentInk, borderTint) = sectionColors(category.id)
+    val countText = when (count) {
+        0 -> stringResource(R.string.sections_no_items)
+        1 -> stringResource(R.string.sections_item_count_one)
+        else -> stringResource(R.string.sections_item_count_many, count)
+    }
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(50),
-        color = bgColor,
-        border = if (selected) null else BorderStroke(1.2.dp, WarmOutline),
-        shadowElevation = if (selected) 4.dp else 1.dp,
+        shape = RoundedCornerShape(26.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.5.dp, borderTint),
+        shadowElevation = 3.dp,
         modifier = Modifier
-            .heightIn(min = 50.dp)
-            .testTag("category_${category.id.lowercase().replace(" ", "_")}"),
+            .fillMaxWidth()
+            .heightIn(min = 186.dp)
+            .testTag("section_card_${category.id.lowercase().replace(" ", "_")}"),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                text = category.emoji,
-                fontSize = 18.sp,
-            )
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(accentBg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = category.emoji,
+                    fontSize = 38.sp,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
             Text(
                 text = category.label,
-                style = MaterialTheme.typography.labelLarge,
-                color = contentColor,
-                maxLines = 1,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
-            if (count > 0) {
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(
-                            if (selected) Color.White.copy(alpha = 0.25f) else MustardContainer
-                        )
-                        .padding(horizontal = 7.dp, vertical = 2.dp),
-                    contentAlignment = Alignment.Center,
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = accentBg,
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
-                        text = count.toString(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (selected) Color.White else OnMustardContainer,
+                        text = countText,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = accentInk,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = accentInk,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
         }
     }
 }
+
+@Composable
+private fun CategoryProductsPane(
+    category: KioskCategory?,
+    fallbackTitle: String,
+    productsState: UiState<List<Product>>,
+    products: List<Product>,
+    dollarRate: Double,
+    availableStockById: Map<String, Int>,
+    cartQuantities: Map<String, Int>,
+    onBackToSections: () -> Unit,
+    onAddProduct: (Product) -> Unit,
+    onDecrementProduct: (String) -> Unit,
+) {
+    val title = category?.label ?: fallbackTitle
+    val emoji = category?.emoji ?: "🍽️"
+    val (accentBg, accentInk, _) = sectionColors(category?.id ?: fallbackTitle)
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        // Prominent Back-to-Sections Header
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            FilledTonalButton(
+                onClick = onBackToSections,
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = CrimsonPrimaryContainer,
+                    contentColor = OnCrimsonPrimaryContainer,
+                ),
+                modifier = Modifier
+                    .heightIn(min = 52.dp)
+                    .testTag("back_to_sections_button"),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.sections_back_button),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(accentBg),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(text = emoji, fontSize = 26.sp)
+                }
+
+                Column {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = when (products.size) {
+                            0 -> stringResource(R.string.sections_no_items)
+                            1 -> stringResource(R.string.sections_item_count_one)
+                            else -> stringResource(R.string.sections_item_count_many, products.size)
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = accentInk,
+                    )
+                }
+            }
+        }
+
+        HorizontalDivider(
+            color = WarmOutlineSubtle,
+            modifier = Modifier.padding(horizontal = 18.dp),
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        when (productsState) {
+            is UiState.Loading -> MenuLoadingState()
+            is UiState.Error -> MenuErrorState(message = productsState.message)
+            is UiState.Success -> {
+                if (products.isEmpty()) {
+                    MenuEmptyState()
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 192.dp),
+                        contentPadding = PaddingValues(
+                            start = 18.dp,
+                            end = 18.dp,
+                            top = 8.dp,
+                            bottom = 22.dp,
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("products_grid"),
+                    ) {
+                        items(
+                            items = products,
+                            key = { it.id },
+                        ) { product ->
+                            val available = availableStockById[product.id] ?: 0
+                            val qtyInCart = cartQuantities[product.id] ?: 0
+                            ProductCard(
+                                product = product,
+                                dollarRate = dollarRate,
+                                availableStock = available,
+                                quantityInCart = qtyInCart,
+                                onAdd = { onAddProduct(product) },
+                                onDecrement = { onDecrementProduct(product.id) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun sectionColors(categoryId: String): Triple<Color, Color, Color> =
+    when (categoryId.lowercase()) {
+        "hamburguesas" -> Triple(CrimsonPrimaryContainer, OnCrimsonPrimaryContainer, CrimsonPrimary.copy(alpha = 0.28f))
+        "hotdogs" -> Triple(StatusAmberContainer, OnMustardContainer, MustardSecondary.copy(alpha = 0.45f))
+        "hotdogs costco" -> Triple(MustardContainer, OnMustardContainer, MustardSecondary.copy(alpha = 0.55f))
+        "papas" -> Triple(MustardContainer, OnMustardContainer, WarmOutline)
+        "nachos" -> Triple(StatusAmberContainer, OnMustardContainer, MustardSecondary.copy(alpha = 0.5f))
+        "extras" -> Triple(StatusBlueContainer, StatusBlue, StatusBlue.copy(alpha = 0.25f))
+        "mega combos" -> Triple(CrimsonPrimaryContainer, CrimsonPrimary, CrimsonPrimary.copy(alpha = 0.35f))
+        "promociones" -> Triple(FreshGreenContainer, OnFreshGreenContainer, FreshGreen.copy(alpha = 0.35f))
+        else -> Triple(MustardContainer, OnMustardContainer, WarmOutline)
+    }
 
 @Composable
 private fun ProductCard(
@@ -349,7 +566,6 @@ private fun ProductCard(
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Top Row: Emoji badge + Stock / Combo status
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -420,7 +636,6 @@ private fun ProductCard(
                 }
             }
 
-            // Product name
             Text(
                 text = product.name,
                 style = MaterialTheme.typography.titleMedium,
@@ -430,7 +645,6 @@ private fun ProductCard(
                 overflow = TextOverflow.Ellipsis,
             )
 
-            // Prices (MXN primary + USD equivalent)
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = formatMxn(product.price),
@@ -446,7 +660,6 @@ private fun ProductCard(
                 )
             }
 
-            // Tactile Action Button or Quantity Stepper (>= 48.dp touch target)
             if (inCart) {
                 Row(
                     modifier = Modifier
@@ -558,7 +771,6 @@ private fun CartPanel(
                 .fillMaxSize()
                 .padding(16.dp),
         ) {
-            // Cart Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -623,7 +835,6 @@ private fun CartPanel(
             HorizontalDivider(color = WarmOutlineSubtle)
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Cart Items List
             if (cartSnapshot.items.isEmpty()) {
                 Box(
                     modifier = Modifier
@@ -686,7 +897,6 @@ private fun CartPanel(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Totals Summary Card
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant,
@@ -743,7 +953,6 @@ private fun CartPanel(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Send Order Button
             Button(
                 onClick = onSendOrderClick,
                 enabled = cartSnapshot.items.isNotEmpty(),
