@@ -77,7 +77,26 @@ jobs:
           echo "=== APK Signing Certificate Fingerprints ==="
           keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:"
 
+      - name: Compute release version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            VERSION_NAME="${TAG#v}"
+          else
+            TAG="v1.0.${GITHUB_RUN_NUMBER}"
+            VERSION_NAME="1.0.${GITHUB_RUN_NUMBER}"
+          fi
+          VERSION_CODE=$((GITHUB_RUN_NUMBER + 10))
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "Release tag: ${TAG} (versionName=${VERSION_NAME}, versionCode=${VERSION_CODE})"
+
       - name: Build Debug APK
+        env:
+          APP_VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          APP_VERSION_CODE: ${{ steps.version.outputs.version_code }}
         run: |
           if [ -f gradlew ]; then
             chmod +x gradlew
@@ -93,17 +112,20 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
-      - name: Publish GitHub Release (on v* tags)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publish GitHub Release automatically
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
+          APK_SRC="app/build/outputs/apk/debug/app-debug.apk"
+          APK_NAMED="QueenKiosko-${TAG}.apk"
+          cp "$APK_SRC" "$APK_NAMED"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK_PATH" --clobber
+            gh release upload "$TAG" "$APK_NAMED" --clobber
           else
-            gh release create "$TAG" "$APK_PATH" \
+            gh release create "$TAG" "$APK_NAMED" \
+              --target "$GITHUB_SHA" \
               --title "Queen Kiosko $TAG" \
-              --generate-notes
+              --generate-notes \
+              --latest
           fi

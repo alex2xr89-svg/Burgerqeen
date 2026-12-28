@@ -119,7 +119,7 @@
     <string name="status_cancelled_desc">Este pedido fue cancelado. Acércate al mostrador si necesitas ayuda.</string>
 
     <!-- GitHub Updates -->
-    <string name="github_update_repo" translatable="false"></string>
+    <string name="github_update_repo" translatable="false">alex2xr89-svg/burgerqeen</string>
     <string name="update_button_cd">Buscar actualizaciones en GitHub</string>
     <string name="update_available_title">¡Nueva actualización disponible!</string>
     <string name="update_available_subtitle">Hay una versión más reciente de Queen Kiosko en GitHub.</string>
@@ -141,7 +141,7 @@
     <string name="update_up_to_date">Tienes la última versión instalada (v%1$s).</string>
     <string name="update_not_configured">Escribe tu repositorio de GitHub (usuario/Burgerqeen) para buscar actualizaciones.</string>
     <string name="update_error_invalid_repo">Usa el formato correcto: usuario/repositorio.</string>
-    <string name="update_error_not_found">No se encontró un Release publicado en %1$s. Crea un Release con etiqueta (ej. v1.1) en GitHub.</string>
+    <string name="update_error_not_found">No se encontró un Release publicado en %1$s. Verifica que el repositorio sea público y tenga un Release con etiqueta (ej. v1.1) en GitHub.</string>
     <string name="update_error_http">GitHub respondió con código %1$d. Verifica que el repositorio sea público.</string>
     <string name="update_error_network">No se pudo conectar con GitHub. Revisa tu conexión a internet.</string>
     <string name="update_error_network_detail">Error de conexión: %1$s</string>
